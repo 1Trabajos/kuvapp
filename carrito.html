@@ -1,0 +1,1932 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Orden</title>
+<link rel="icon" type="image/x-icon" href="">
+
+<script>
+(function() {
+    const store = JSON.parse(localStorage.getItem('currentStore') || '{}');
+    const pageTitle = document.title;
+    
+    if (store.name) {
+        document.title = `${pageTitle} - ${store.name}`;
+    }
+    
+    if (store.logo_url) {
+        let favicon = document.querySelector('link[rel="icon"]');
+        if (favicon) {
+            favicon.href = store.logo_url;
+        }
+    }
+})();
+</script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f8f9fa;
+            padding-bottom: 150px;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #4d4d4d 0%, #474747 100%);
+            padding: 20px 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .back-btn {
+            font-size: 20px;
+            cursor: pointer;
+            background: rgba(255,255,255,0.15);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .back-btn:hover {
+            background: rgba(255,255,255,0.25);
+        }
+
+        .header-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Carrito vacío */
+        .empty-cart {
+            text-align: center;
+            padding: 80px 20px;
+            background: white;
+            margin: 30px 20px;
+            border-radius: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+
+        .empty-cart-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-cart-text {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 25px;
+            font-weight: 500;
+        }
+
+        .continue-shopping-btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #4d4d4d 0%, #474747 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .continue-shopping-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(77, 77, 77, 0.3);
+        }
+
+        /* Items del carrito */
+        .cart-items {
+            padding: 20px 15px;
+        }
+
+        .cart-item {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            transition: all 0.3s;
+            border: 1px solid #f0f0f0;
+        }
+
+        .cart-item:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .item-image {
+            width: 70px;
+            height: 70px;
+            object-fit: cover;
+            border-radius: 8px;
+            flex-shrink: 0;
+        }
+
+        .item-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .item-name {
+            font-weight: 600;
+            font-size: 15px;
+            color: #333;
+            margin-bottom: 5px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .item-price {
+            color: #4d4d4d;
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        .item-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .quantity-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            padding: 5px 8px;
+        }
+
+        .quantity-btn {
+            width: 28px;
+            height: 28px;
+            border: none;
+            background: linear-gradient(135deg, #4d4d4d 0%, #474747 100%);
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .quantity-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .quantity-btn:active {
+            transform: scale(0.95);
+        }
+
+        .quantity-value {
+            min-width: 25px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 15px;
+            color: #333;
+        }
+
+        .remove-btn {
+            background: transparent;
+            color: #999;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            padding: 5px;
+            transition: all 0.2s;
+        }
+
+        .remove-btn:hover {
+            color: #ff4757;
+            transform: scale(1.1);
+        }
+
+        /* Adiciones */
+        .additions-section {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px dashed #e0e0e0;
+        }
+
+        .additions-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #666;
+            font-size: 13px;
+        }
+
+        .addition-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            background: #fafafa;
+            border-radius: 8px;
+            margin-bottom: 6px;
+        }
+
+        .addition-name {
+            font-size: 13px;
+            color: #666;
+            font-weight: 500;
+        }
+
+        .addition-price {
+            color: #4d4d4d;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .addition-quantity {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .addition-quantity button {
+            width: 22px;
+            height: 22px;
+            font-size: 12px;
+        }
+
+        .addition-quantity span {
+            font-size: 13px;
+            min-width: 18px;
+            text-align: center;
+        }
+
+        /* Resumen del pedido */
+        .order-summary {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            padding: 20px;
+            box-shadow: 0 -2px 15px rgba(0,0,0,0.1);
+            border-top: 1px solid #f0f0f0;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 15px;
+            color: #666;
+        }
+
+        .summary-total {
+            font-size: 20px;
+            font-weight: 700;
+            padding-top: 12px;
+            border-top: 2px solid #f0f0f0;
+            margin-top: 8px;
+            color: #333;
+        }
+
+        .summary-total span:last-child {
+            color: #4d4d4d;
+        }
+
+        .checkout-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #4d4d4d 0%, #474747 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .checkout-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(77, 77, 77, 0.3);
+        }
+
+        .checkout-btn:active {
+            transform: translateY(0);
+        }
+
+        .checkout-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* Modal de Checkout */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.6);
+            overflow-y: auto;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: white;
+            margin: 30px auto;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 15px;
+            padding: 0;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            animation: slideUp 0.4s ease;
+            overflow: hidden;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #4d4d4d 0%, #474747 100%);
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .close {
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            color: white;
+            background: rgba(255,255,255,0.15);
+            width: 35px;
+            height: 35px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .close:hover {
+            background: rgba(255,255,255,0.25);
+            transform: rotate(90deg);
+        }
+
+        .modal-body {
+            padding: 25px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .form-label i {
+            color: #4d4d4d;
+            font-size: 14px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s;
+            background: white;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #4d4d4d;
+            box-shadow: 0 0 0 3px rgba(77, 77, 77, 0.1);
+        }
+
+        .form-input::placeholder {
+            color: #999;
+        }
+
+        /* Select Personalizado */
+        .custom-select-wrapper {
+            position: relative;
+        }
+
+        .custom-select {
+            width: 100%;
+            padding: 12px 40px 12px 14px;
+            border: 1.5px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            background: white;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            transition: all 0.3s;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .custom-select:focus {
+            outline: none;
+            border-color: #4d4d4d;
+            box-shadow: 0 0 0 3px rgba(77, 77, 77, 0.1);
+        }
+
+        .custom-select-wrapper::after {
+            content: '\f107';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #4d4d4d;
+            pointer-events: none;
+            font-size: 16px;
+        }
+
+        .custom-select option {
+            padding: 12px;
+            font-size: 14px;
+        }
+
+        .submit-order-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .submit-order-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(37, 211, 102, 0.3);
+        }
+
+        .submit-order-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            z-index: 10000;
+            opacity: 0;
+            transition: all 0.3s ease;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Selector de tipo de orden - ACTUALIZADO PARA 3 OPCIONES */
+        .order-type-selector {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 25px;
+            padding: 5px;
+            background: #f5f5f5;
+            border-radius: 12px;
+        }
+
+        .order-type-btn {
+            padding: 12px 10px;
+            background: transparent;
+            border: 2px solid transparent;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.3s;
+            font-weight: 600;
+            color: #666;
+        }
+
+        .order-type-btn i {
+            font-size: 22px;
+        }
+
+        .order-type-btn span {
+            font-size: 13px;
+        }
+
+        .order-type-btn:hover {
+            background: white;
+            transform: translateY(-2px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .order-type-btn.active {
+            background: white;
+            border-color: #4d4d4d;
+            color: #4d4d4d;
+            box-shadow: 0 2px 12px rgba(77, 77, 77, 0.15);
+        }
+
+        .order-type-btn.active i {
+            color: #4d4d4d;
+        }
+
+        /* Textarea */
+        textarea.form-input {
+            resize: vertical;
+            min-height: 80px;
+            font-family: inherit;
+        }
+
+        @media (max-width: 480px) {
+            .modal-content {
+                margin: 10px;
+                width: calc(100% - 20px);
+            }
+
+            .item-name {
+                font-size: 14px;
+            }
+
+            .item-price {
+                font-size: 15px;
+            }
+
+            .order-type-selector {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+            }
+
+            .order-type-btn {
+                padding: 10px 8px;
+            }
+
+            .order-type-btn i {
+                font-size: 20px;
+            }
+
+            .order-type-btn span {
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <button class="back-btn" onclick="goBack()">
+            <i class="fas fa-arrow-left"></i>
+        </button>
+        <div class="header-title">
+            <i class="fas fa-shopping-bag"></i>
+            Mi Orden
+        </div>
+    </div>
+
+    <!-- Carrito Vacío -->
+    <div id="emptyCart" class="empty-cart" style="display: none;">
+        <div class="empty-cart-icon">🛒</div>
+        <div class="empty-cart-text">Tu orden está vacía</div>
+        <a href="javascript:history.back()" class="continue-shopping-btn">
+            <i class="fas fa-arrow-left"></i>
+            Seguir comprando
+        </a>
+    </div>
+
+    <!-- Items del Carrito -->
+    <div class="cart-items" id="cartItems"></div>
+
+    <!-- Resumen del Pedido -->
+    <div class="order-summary" id="orderSummary" style="display: none;">
+        <div class="summary-row">
+            <span>Subtotal:</span>
+            <span id="subtotal">$0</span>
+        </div>
+        <div class="summary-row summary-total">
+            <span>Total:</span>
+            <span id="total">$0</span>
+        </div>
+        <button class="checkout-btn" id="checkoutBtn">
+            <i class="fas fa-check-circle"></i>
+            Confirmar Orden
+        </button>
+    </div>
+
+    <!-- Modal de Checkout -->
+    <div id="checkoutModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <i class="fas fa-clipboard-check"></i>
+                    Confirmar Orden
+                </div>
+                <span class="close">&times;</span>
+            </div>
+
+            <div class="modal-body">
+                <!-- SELECTOR DE TIPO DE ORDEN - AHORA CON 3 OPCIONES -->
+<!-- Busca: <div class="order-type-selector"> y reemplaza todo hasta </div> -->
+
+<div class="order-type-selector" style="grid-template-columns: repeat(5, 1fr);">
+    <button type="button" class="order-type-btn active" id="deliveryBtn" onclick="selectOrderType('delivery')">
+        <i class="fas fa-motorcycle"></i>
+        <span>Domicilio</span>
+    </button>
+    <button type="button" class="order-type-btn" id="pickupBtn" onclick="selectOrderType('pickup')">
+        <i class="fas fa-shopping-bag"></i>
+        <span>Recoger</span>
+    </button>
+    <button type="button" class="order-type-btn" id="tableBtn" onclick="selectOrderType('table')">
+        <i class="fas fa-chair"></i>
+        <span>Mesa</span>
+    </button>
+    <!-- NUEVOS -->
+    <button type="button" class="order-type-btn" id="delivery2Btn" onclick="selectOrderType('delivery2')">
+        <i class="fas fa-truck"></i>
+        <span>Domicilio 2</span>
+    </button>
+    <button type="button" class="order-type-btn" id="pickup2Btn" onclick="selectOrderType('pickup2')">
+        <i class="fas fa-store"></i>
+        <span>Recoger 2</span>
+    </button>
+</div>
+                <!-- FORMULARIO DOMICILIO -->
+                <form id="deliveryForm" style="display: block;">
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-user"></i>
+                            Nombre completo *
+                        </label>
+                        <input type="text" class="form-input" id="deliveryName" required placeholder="Ej: Juan Pérez">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-phone"></i>
+                            Teléfono *
+                        </label>
+                        <input type="tel" class="form-input" id="deliveryPhone" required placeholder="Ej: 3001234567">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-map-marker-alt"></i>
+                            Dirección de entrega *
+                        </label>
+                        <input type="text" class="form-input" id="deliveryAddress" required placeholder="Ej: Calle 50 #28-07">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-credit-card"></i>
+                            Método de pago *
+                        </label>
+                        <div class="custom-select-wrapper">
+                            <select class="custom-select" id="deliveryPaymentMethod" required>
+                                <option value="">Selecciona un método de pago</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="button" class="submit-order-btn" onclick="submitDeliveryOrder()">
+                        <i class="fab fa-whatsapp"></i>
+                        Enviar Orden por WhatsApp
+                    </button>
+                </form>
+
+                <!-- FORMULARIO RECOGER (NUEVO) -->
+                <form id="pickupForm" style="display: none;">
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-user"></i>
+                            Nombre completo *
+                        </label>
+                        <input type="text" class="form-input" id="pickupName" required placeholder="Ej: Juan Pérez">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-phone"></i>
+                            Teléfono *
+                        </label>
+                        <input type="tel" class="form-input" id="pickupPhone" required placeholder="Ej: 3001234567">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-credit-card"></i>
+                            Método de pago *
+                        </label>
+                        <div class="custom-select-wrapper">
+                            <select class="custom-select" id="pickupPaymentMethod" required>
+                                <option value="">Selecciona un método de pago</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-comment"></i>
+                            Notas adicionales
+                        </label>
+                        <textarea class="form-input" id="pickupNotes" rows="3" placeholder="Ej: Sin cebolla, bien cocido..."></textarea>
+                    </div>
+
+                    <button type="button" class="submit-order-btn" onclick="submitPickupOrder()">
+                        <i class="fab fa-whatsapp"></i>
+                        Enviar Orden por WhatsApp
+                    </button>
+                </form>
+
+                <!-- FORMULARIO MESA -->
+                <form id="tableForm" style="display: none;">
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-chair"></i>
+                            Selecciona una mesa *
+                        </label>
+                        <div class="custom-select-wrapper">
+                            <select class="custom-select" id="tableSelect" required>
+                                <option value="">Cargando mesas disponibles...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-user-tie"></i>
+                            Nombre del mesero
+                        </label>
+                        <input type="text" class="form-input" id="waiterName" placeholder="Ej: Carlos (opcional)">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-comment"></i>
+                            Notas adicionales
+                        </label>
+                        <textarea class="form-input" id="tableNotes" rows="3" placeholder="Ej: Sin cebolla, bien cocido..."></textarea>
+                    </div>
+
+                    <button type="button" class="submit-order-btn" onclick="submitTableOrder()">
+                        <i class="fas fa-check-circle"></i>
+                        Confirmar Orden de Mesa
+                    </button>
+                </form>
+                <!-- FORMULARIO DOMICILIO 2 (NUEVO) -->
+<form id="delivery2Form" style="display: none;">
+    <div id="delivery2Fields">
+        <!-- Se llenará dinámicamente -->
+    </div>
+
+    <button type="button" class="submit-order-btn" onclick="submitDelivery2Order()">
+        <i class="fab fa-whatsapp"></i>
+        Enviar Orden por WhatsApp
+    </button>
+</form>
+
+<!-- FORMULARIO RECOGER 2 (NUEVO) -->
+<form id="pickup2Form" style="display: none;">
+    <div id="pickup2Fields">
+        <!-- Se llenará dinámicamente -->
+    </div>
+
+    <button type="button" class="submit-order-btn" onclick="submitPickup2Order()">
+        <i class="fab fa-whatsapp"></i>
+        Enviar Orden por WhatsApp
+    </button>
+</form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuración de Supabase
+        const SUPABASE_URL = 'https://oesgratjwsvlglyzdoqk.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9lc2dyYXRqd3N2bGdseXpkb3FrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAxMjUyNTQsImV4cCI6MjA3NTcwMTI1NH0.rIGygBxWpugKv4u3Y_EEGW0v98gCEbAhsKzGU7uOoRE';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // Variables globales
+        let cart = JSON.parse(localStorage.getItem('cart')) || [];
+        let currentStore = JSON.parse(localStorage.getItem('currentStore')) || {};
+        let availableTables = [];
+        let currentOrderType = 'delivery'; // 'delivery', 'pickup' o 'table'
+        // Variables globales (agregar a las existentes)
+let customFormFields = [];
+
+
+        // Cargar carrito
+        function loadCart() {
+            if (cart.length === 0) {
+                document.getElementById('emptyCart').style.display = 'block';
+                document.getElementById('orderSummary').style.display = 'none';
+                return;
+            }
+
+            document.getElementById('emptyCart').style.display = 'none';
+            document.getElementById('orderSummary').style.display = 'block';
+            
+            renderCartItems();
+            updateSummary();
+        }
+
+        // Renderizar items del carrito
+        function renderCartItems() {
+            const container = document.getElementById('cartItems');
+            
+            container.innerHTML = cart.map((item, index) => `
+                <div class="cart-item">
+                    <img src="${item.image}" alt="${item.name}" class="item-image">
+                    <div class="item-info">
+                        <div class="item-name">${item.name}</div>
+                        <div class="item-price">$ ${formatPrice(item.price)}</div>
+                        
+                        ${item.selectedAdditions && item.selectedAdditions.length > 0 ? `
+                            <div class="additions-section">
+                                <div class="additions-title">Adicionales:</div>
+                                ${item.selectedAdditions.map((add, addIndex) => `
+                                    <div class="addition-item">
+                                        <div>
+                                            <div class="addition-name">${add.name}</div>
+                                            <div class="addition-price">+$ ${formatPrice(add.price)}</div>
+                                        </div>
+                                        <div class="addition-quantity">
+                                            <button class="quantity-btn" onclick="updateAdditionQuantity(${index}, ${addIndex}, -1)">-</button>
+                                            <span>${add.quantity}</span>
+                                            <button class="quantity-btn" onclick="updateAdditionQuantity(${index}, ${addIndex}, 1)">+</button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                    <div class="item-actions">
+                        <div class="quantity-control">
+                            <button class="quantity-btn" onclick="updateQuantity(${index}, -1)">-</button>
+                            <span class="quantity-value">${item.quantity}</span>
+                            <button class="quantity-btn" onclick="updateQuantity(${index}, 1)">+</button>
+                        </div>
+                        <button class="remove-btn" onclick="removeItem(${index})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Actualizar cantidad
+        function updateQuantity(index, change) {
+            cart[index].quantity += change;
+            
+            if (cart[index].quantity <= 0) {
+                cart.splice(index, 1);
+            }
+            
+            saveCart();
+            
+            if (cart.length === 0) {
+                document.getElementById('cartItems').innerHTML = '';
+                document.getElementById('emptyCart').style.display = 'block';
+                document.getElementById('orderSummary').style.display = 'none';
+            } else {
+                loadCart();
+            }
+        }
+
+        // Actualizar cantidad de adición
+        function updateAdditionQuantity(itemIndex, addIndex, change) {
+            if (!cart[itemIndex].selectedAdditions) return;
+            
+            cart[itemIndex].selectedAdditions[addIndex].quantity += change;
+            
+            if (cart[itemIndex].selectedAdditions[addIndex].quantity <= 0) {
+                cart[itemIndex].selectedAdditions.splice(addIndex, 1);
+            }
+            
+            saveCart();
+            loadCart();
+        }
+
+        // Eliminar item
+        function removeItem(index) {
+            cart.splice(index, 1);
+            saveCart();
+            
+            if (cart.length === 0) {
+                document.getElementById('cartItems').innerHTML = '';
+                document.getElementById('emptyCart').style.display = 'block';
+                document.getElementById('orderSummary').style.display = 'none';
+                showToast('Producto eliminado de la orden');
+            } else {
+                loadCart();
+                showToast('Producto eliminado de la orden');
+            }
+        }
+
+        // Actualizar resumen
+        function updateSummary() {
+            let subtotal = 0;
+            
+            cart.forEach(item => {
+                let itemTotal = item.price * item.quantity;
+                
+                if (item.selectedAdditions) {
+                    item.selectedAdditions.forEach(add => {
+                        itemTotal += add.price * add.quantity;
+                    });
+                }
+                
+                subtotal += itemTotal;
+            });
+            
+            document.getElementById('subtotal').textContent = `$ ${formatPrice(subtotal)}`;
+            document.getElementById('total').textContent = `$ ${formatPrice(subtotal)}`;
+        }
+
+        // Guardar carrito
+        function saveCart() {
+            localStorage.setItem('cart', JSON.stringify(cart));
+        }
+
+        // ===== FUNCIONES PARA TIPO DE ORDEN =====
+
+        // Seleccionar tipo de orden
+     
+        // Seleccionar tipo de orden
+async function selectOrderType(type) {
+    currentOrderType = type;
+    
+    // Actualizar botones
+    document.getElementById('deliveryBtn').classList.remove('active');
+    document.getElementById('pickupBtn').classList.remove('active');
+    document.getElementById('tableBtn').classList.remove('active');
+    document.getElementById('delivery2Btn').classList.remove('active');
+    document.getElementById('pickup2Btn').classList.remove('active');
+    
+    // Ocultar todos los formularios
+    document.getElementById('deliveryForm').style.display = 'none';
+    document.getElementById('pickupForm').style.display = 'none';
+    document.getElementById('tableForm').style.display = 'none';
+    document.getElementById('delivery2Form').style.display = 'none';
+    document.getElementById('pickup2Form').style.display = 'none';
+    
+    if (type === 'delivery') {
+        document.getElementById('deliveryBtn').classList.add('active');
+        document.getElementById('deliveryForm').style.display = 'block';
+    } else if (type === 'pickup') {
+        document.getElementById('pickupBtn').classList.add('active');
+        document.getElementById('pickupForm').style.display = 'block';
+    } else if (type === 'table') {
+        document.getElementById('tableBtn').classList.add('active');
+        document.getElementById('tableForm').style.display = 'block';
+        loadAvailableTables();
+    } else if (type === 'delivery2') {
+        document.getElementById('delivery2Btn').classList.add('active');
+        document.getElementById('delivery2Form').style.display = 'block';
+        await loadCustomFormFields('delivery2');
+    } else if (type === 'pickup2') {
+        document.getElementById('pickup2Btn').classList.add('active');
+        document.getElementById('pickup2Form').style.display = 'block';
+        await loadCustomFormFields('pickup2');
+    }
+}
+        // Cargar mesas disponibles
+        async function loadAvailableTables() {
+            try {
+                const { data, error } = await supabaseClient
+                    .from('tables')
+                    .select('*')
+                    .eq('store_id', currentStore.id)
+                    .eq('status', 'empty')
+                    .order('table_number');
+
+                if (error) throw error;
+
+                availableTables = data || [];
+                
+                const select = document.getElementById('tableSelect');
+                
+                if (availableTables.length === 0) {
+                    select.innerHTML = '<option value="">No hay mesas disponibles</option>';
+                } else {
+                    select.innerHTML = '<option value="">Selecciona una mesa</option>';
+                    availableTables.forEach(table => {
+                        const option = document.createElement('option');
+                        option.value = table.id;
+                        option.textContent = `Mesa ${table.table_number} (${table.chairs} sillas)`;
+                        select.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Error cargando mesas:', error);
+                showToast('Error al cargar las mesas disponibles');
+            }
+        }
+
+        // Configurar eventos del modal
+        function setupModalEvents() {
+            const modal = document.getElementById('checkoutModal');
+            const closeBtn = document.querySelector('.close');
+            const checkoutBtn = document.getElementById('checkoutBtn');
+
+            checkoutBtn.onclick = async () => {
+                await loadPaymentMethods();
+                modal.style.display = 'block';
+            };
+
+            closeBtn.onclick = () => modal.style.display = 'none';
+            
+            window.onclick = (event) => {
+                if (event.target == modal) {
+                    modal.style.display = 'none';
+                }
+            };
+        }
+
+        // Cargar métodos de pago
+        async function loadPaymentMethods() {
+            try {
+                const { data, error } = await supabaseClient
+                    .from('stores')
+                    .select('payment_methods')
+                    .eq('id', currentStore.id)
+                    .single();
+
+                if (error) throw error;
+
+                const methods = data.payment_methods || ['Efectivo', 'Transferencia'];
+                
+                // Llenar ambos selects (delivery y pickup)
+                const deliverySelect = document.getElementById('deliveryPaymentMethod');
+                const pickupSelect = document.getElementById('pickupPaymentMethod');
+                
+                [deliverySelect, pickupSelect].forEach(select => {
+                    select.innerHTML = '<option value="">Selecciona un método de pago</option>';
+                    methods.forEach(method => {
+                        const option = document.createElement('option');
+                        option.value = method;
+                        option.textContent = method;
+                        select.appendChild(option);
+                    });
+                });
+            } catch (error) {
+                console.error('Error cargando métodos de pago:', error);
+            }
+        }
+
+        // ===== ENVIAR ORDEN DOMICILIO =====
+        async function submitDeliveryOrder() {
+            const name = document.getElementById('deliveryName').value.trim();
+            const phone = document.getElementById('deliveryPhone').value.trim();
+            const address = document.getElementById('deliveryAddress').value.trim();
+            const paymentMethod = document.getElementById('deliveryPaymentMethod').value;
+
+            if (!name || !phone || !address || !paymentMethod) {
+                showToast('Por favor completa todos los campos');
+                return;
+            }
+
+            const submitBtn = event.target;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+
+            try {
+                let total = 0;
+                cart.forEach(item => {
+                    let itemTotal = item.price * item.quantity;
+                    if (item.selectedAdditions) {
+                        item.selectedAdditions.forEach(add => {
+                            itemTotal += add.price * add.quantity;
+                        });
+                    }
+                    total += itemTotal;
+                });
+
+                // Crear mensaje para WhatsApp
+                let message = `*NUEVO PEDIDO A DOMICILIO* 🏍️\n\n`;
+                message += `*Cliente:* ${name}\n`;
+                message += `*Teléfono:* ${phone}\n`;
+                message += `*Dirección:* ${address}\n`;
+                message += `*Método de pago:* ${paymentMethod}\n\n`;
+                message += `*PRODUCTOS:*\n`;
+                
+                cart.forEach(item => {
+                    message += `\n• ${item.name} x${item.quantity}\n`;
+                    message += `  $ ${formatPrice(item.price)} c/u\n`;
+                    
+                    if (item.selectedAdditions && item.selectedAdditions.length > 0) {
+                        message += `  *Adicionales:*\n`;
+                        item.selectedAdditions.forEach(add => {
+                            message += `    - ${add.name} x${add.quantity} (+$ ${formatPrice(add.price)})\n`;
+                        });
+                    }
+                });
+                
+                message += `\n*TOTAL: $ ${formatPrice(total)}*`;
+
+                // Guardar en Supabase
+                const { error } = await supabaseClient
+                    .from('orders')
+                    .insert({
+                        store_id: currentStore.id,
+                        order_type: 'delivery',
+                        customer_name: name,
+                        customer_phone: phone,
+                        customer_address: address,
+                        payment_method: paymentMethod,
+                        items: cart,
+                        total: total,
+                        status: 'pending'
+                    });
+
+                if (error) throw error;
+
+                // Enviar a WhatsApp
+                const whatsappNumber = currentStore.whatsapp_number || '';
+                const whatsappURL = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+                
+                cart = [];
+                localStorage.removeItem('cart');
+                
+                window.open(whatsappURL, '_blank');
+                
+                showToast('¡Pedido enviado con éxito!');
+                setTimeout(() => {
+                    window.location.href = `tienda.html?store=${currentStore.store_url}`;
+                }, 1500);
+
+            } catch (error) {
+                console.error('Error enviando pedido:', error);
+                showToast('Error al enviar el pedido. Intenta de nuevo.');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fab fa-whatsapp"></i> Enviar Orden por WhatsApp';
+            }
+        }
+
+        // ===== ENVIAR ORDEN RECOGER (NUEVO) =====
+        async function submitPickupOrder() {
+            const name = document.getElementById('pickupName').value.trim();
+            const phone = document.getElementById('pickupPhone').value.trim();
+            const paymentMethod = document.getElementById('pickupPaymentMethod').value;
+            const notes = document.getElementById('pickupNotes').value.trim();
+
+            if (!name || !phone || !paymentMethod) {
+                showToast('Por favor completa todos los campos obligatorios');
+                return;
+            }
+
+            const submitBtn = event.target;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+
+            try {
+                let total = 0;
+                cart.forEach(item => {
+                    let itemTotal = item.price * item.quantity;
+                    if (item.selectedAdditions) {
+                        item.selectedAdditions.forEach(add => {
+                            itemTotal += add.price * add.quantity;
+                        });
+                    }
+                    total += itemTotal;
+                });
+
+                // Crear mensaje para WhatsApp
+                let message = `*NUEVO PEDIDO PARA RECOGER* 🛍️\n\n`;
+                message += `*Cliente:* ${name}\n`;
+                message += `*Teléfono:* ${phone}\n`;
+                message += `*Método de pago:* ${paymentMethod}\n`;
+                if (notes) message += `*Notas:* ${notes}\n`;
+                message += `\n*PRODUCTOS:*\n`;
+                
+                cart.forEach(item => {
+                    message += `\n• ${item.name} x${item.quantity}\n`;
+                    message += `  $ ${formatPrice(item.price)} c/u\n`;
+                    
+                    if (item.selectedAdditions && item.selectedAdditions.length > 0) {
+                        message += `  *Adicionales:*\n`;
+                        item.selectedAdditions.forEach(add => {
+                            message += `    - ${add.name} x${add.quantity} (+$ ${formatPrice(add.price)})\n`;
+                        });
+                    }
+                });
+                
+                message += `\n*TOTAL: $ ${formatPrice(total)}*`;
+
+                // Guardar en Supabase
+                const { error } = await supabaseClient
+    .from('pickup_orders')
+    .insert({
+        store_id: currentStore.id,
+        customer_name: name,
+        customer_phone: phone,
+        payment_method: paymentMethod,
+        items: cart,
+        total: total,
+        notes: notes || null,
+        status: 'received'
+    });
+
+                if (error) throw error;
+
+                // Enviar a WhatsApp
+                const whatsappNumber = currentStore.whatsapp_number || '';
+                const whatsappURL = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+                
+                cart = [];
+                localStorage.removeItem('cart');
+                
+                window.open(whatsappURL, '_blank');
+                
+                showToast('¡Pedido enviado con éxito!');
+                setTimeout(() => {
+                    window.location.href = `tienda.html?store=${currentStore.store_url}`;
+                }, 1500);
+
+            } catch (error) {
+                console.error('Error enviando pedido:', error);
+                showToast('Error al enviar el pedido. Intenta de nuevo.');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fab fa-whatsapp"></i> Enviar Orden por WhatsApp';
+            }
+        }
+
+        // ===== ENVIAR ORDEN DE MESA =====
+        async function submitTableOrder() {
+            const tableId = document.getElementById('tableSelect').value;
+            const waiterName = document.getElementById('waiterName').value.trim();
+            const notes = document.getElementById('tableNotes').value.trim();
+
+            if (!tableId) {
+                showToast('Por favor selecciona una mesa');
+                return;
+            }
+
+            const submitBtn = event.target;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+
+            try {
+                let total = 0;
+                cart.forEach(item => {
+                    let itemTotal = item.price * item.quantity;
+                    if (item.selectedAdditions) {
+                        item.selectedAdditions.forEach(add => {
+                            itemTotal += add.price * add.quantity;
+                        });
+                    }
+                    total += itemTotal;
+                });
+
+                // Guardar en Supabase (tabla table_orders)
+                const { error } = await supabaseClient
+                    .from('table_orders')
+                    .insert({
+                        store_id: currentStore.id,
+                        table_id: parseInt(tableId),
+                        waiter_name: waiterName || null,
+                        items: cart,
+                        total: total,
+                        notes: notes || null,
+                        status: 'received'
+                    });
+
+                if (error) throw error;
+
+                // Actualizar estado de la mesa
+                await supabaseClient
+                    .from('tables')
+                    .update({ status: 'occupied' })
+                    .eq('id', tableId);
+
+                // Cerrar modal
+                document.getElementById('checkoutModal').style.display = 'none';
+
+                const table = availableTables.find(t => t.id === parseInt(tableId));
+                const tableNumber = table ? table.table_number : '';
+
+                showToast('✅ ¡Orden recibida! Ya estamos preparando tu pedido');
+
+                const successMessage = document.createElement('div');
+                successMessage.style.cssText = `
+                    position: fixed;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    background: white;
+                    padding: 40px;
+                    border-radius: 20px;
+                    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+                    z-index: 10001;
+                    text-align: center;
+                    animation: fadeIn 0.3s ease;
+                `;
+                successMessage.innerHTML = `
+                    <div style="font-size: 60px; margin-bottom: 20px;">✅</div>
+                    <h2 style="color: #4CAF50; margin-bottom: 15px; font-size: 24px;">¡Orden Recibida!</h2>
+                    <p style="color: #666; font-size: 16px; margin-bottom: 10px;">Mesa ${tableNumber}</p>
+                    <p style="color: #333; font-size: 15px;">Ya estamos preparando tu pedido</p>
+                    <p style="color: #999; font-size: 13px; margin-top: 15px;">Redirigiendo...</p>
+                `;
+                document.body.appendChild(successMessage);
+
+                cart = [];
+                localStorage.removeItem('cart');
+
+                setTimeout(() => {
+                    window.location.href = `tienda.html?store=${currentStore.store_url}`;
+                }, 3000);
+
+            } catch (error) {
+                console.error('Error enviando orden de mesa:', error);
+                showToast('Error al enviar la orden. Intenta de nuevo.');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-check-circle"></i> Confirmar Orden de Mesa';
+            }
+        }
+
+        // Volver atrás
+        function goBack() {
+            window.history.back();
+        }
+
+        // Formatear precio
+        function formatPrice(price) {
+            return new Intl.NumberFormat('es-CO').format(price);
+        }
+
+        // Toast notification
+        function showToast(message) {
+            const existingToast = document.querySelector('.toast');
+            if (existingToast) {
+                existingToast.remove();
+            }
+
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => toast.classList.add('show'), 10);
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 2000);
+        }
+
+
+        // ============================================
+// FORMULARIOS PERSONALIZADOS
+// ============================================
+
+async function loadCustomFormFields(type) {
+    try {
+        const { data, error } = await supabaseClient
+            .from('custom_form_fields')
+            .select('*')
+            .eq('store_id', currentStore.id)
+            .eq('is_active', true)
+            .order('field_order');
+
+        if (error) throw error;
+
+        customFormFields = data || [];
+        renderCustomForm(type);
+    } catch (error) {
+        console.error('Error loading custom fields:', error);
+        showToast('Error al cargar el formulario');
+    }
+}
+
+function renderCustomForm(type) {
+    const container = document.getElementById(type === 'delivery2' ? 'delivery2Fields' : 'pickup2Fields');
+    
+    if (customFormFields.length === 0) {
+        container.innerHTML = '<p style="text-align: center; color: #999;">No hay campos configurados</p>';
+        return;
+    }
+
+    container.innerHTML = customFormFields.map(field => {
+        let inputHTML = '';
+        const fieldId = `${type}_${field.field_name.replace(/\s+/g, '_')}`;
+        
+        if (field.field_type === 'textarea') {
+            inputHTML = `<textarea class="form-input" id="${fieldId}" ${field.is_required ? 'required' : ''} placeholder="${field.field_name}"></textarea>`;
+        } else if (field.field_type === 'select') {
+            // Para método de pago, cargar desde la tienda
+            if (field.field_name === 'Método de pago') {
+                inputHTML = `
+                    <div class="custom-select-wrapper">
+                        <select class="custom-select" id="${fieldId}" ${field.is_required ? 'required' : ''}>
+                            <option value="">Selecciona ${field.field_name}</option>
+                        </select>
+                    </div>
+                `;
+            } else {
+                inputHTML = `
+                    <div class="custom-select-wrapper">
+                        <select class="custom-select" id="${fieldId}" ${field.is_required ? 'required' : ''}>
+                            <option value="">Selecciona ${field.field_name}</option>
+                        </select>
+                    </div>
+                `;
+            }
+        } else {
+            inputHTML = `<input type="${field.field_type}" class="form-input" id="${fieldId}" ${field.is_required ? 'required' : ''} placeholder="${field.field_name}">`;
+        }
+
+        return `
+            <div class="form-group">
+                <label class="form-label">
+                    <i class="fas fa-${getFieldIcon(field.field_name)}"></i>
+                    ${field.field_name} ${field.is_required ? '*' : ''}
+                </label>
+                ${inputHTML}
+            </div>
+        `;
+    }).join('');
+
+    // Cargar métodos de pago si existe ese campo
+    const paymentField = customFormFields.find(f => f.field_name === 'Método de pago');
+    if (paymentField) {
+        loadPaymentMethodsForCustomForm(type);
+    }
+}
+
+function getFieldIcon(fieldName) {
+    const icons = {
+        'Nombre': 'user',
+        'Cédula': 'id-card',
+        'Teléfono': 'phone',
+        'Email': 'envelope',
+        'Dirección': 'map-marker-alt',
+        'Barrio': 'home',
+        'Fecha de entrega': 'calendar',
+        'Hora': 'clock',
+        'Método de pago': 'credit-card',
+        'Notas': 'comment'
+    };
+    return icons[fieldName] || 'circle';
+}
+
+async function loadPaymentMethodsForCustomForm(type) {
+    try {
+        const { data, error } = await supabaseClient
+            .from('stores')
+            .select('payment_methods')
+            .eq('id', currentStore.id)
+            .single();
+
+        if (error) throw error;
+
+        const methods = data.payment_methods || ['Efectivo', 'Transferencia'];
+        const selectId = `${type}_Método_de_pago`;
+        const select = document.getElementById(selectId);
+        
+        if (select) {
+            select.innerHTML = '<option value="">Selecciona un método de pago</option>';
+            methods.forEach(method => {
+                const option = document.createElement('option');
+                option.value = method;
+                option.textContent = method;
+                select.appendChild(option);
+            });
+        }
+    } catch (error) {
+        console.error('Error loading payment methods:', error);
+    }
+}
+
+// ===== ENVIAR ORDEN DOMICILIO 2 =====
+async function submitDelivery2Order() {
+    // Validar campos
+    const formData = {};
+    let isValid = true;
+
+    customFormFields.forEach(field => {
+        const fieldId = `delivery2_${field.field_name.replace(/\s+/g, '_')}`;
+        const input = document.getElementById(fieldId);
+        const value = input ? input.value.trim() : '';
+
+        if (field.is_required && !value) {
+            isValid = false;
+            showToast(`El campo ${field.field_name} es obligatorio`);
+            return;
+        }
+
+        if (value) {
+            formData[field.field_name] = value;
+        }
+    });
+
+    if (!isValid) return;
+
+    const submitBtn = event.target;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+
+    try {
+        let total = 0;
+        cart.forEach(item => {
+            let itemTotal = item.price * item.quantity;
+            if (item.selectedAdditions) {
+                item.selectedAdditions.forEach(add => {
+                    itemTotal += add.price * add.quantity;
+                });
+            }
+            total += itemTotal;
+        });
+
+        // Crear mensaje para WhatsApp
+        let message = `*NUEVO PEDIDO DOMICILIO 2* 🚚\n\n`;
+        
+        Object.entries(formData).forEach(([key, value]) => {
+            message += `*${key}:* ${value}\n`;
+        });
+        
+        message += `\n*PRODUCTOS:*\n`;
+        
+        cart.forEach(item => {
+            message += `\n• ${item.name} x${item.quantity}\n`;
+            message += `  $ ${formatPrice(item.price)} c/u\n`;
+            
+            if (item.selectedAdditions && item.selectedAdditions.length > 0) {
+                message += `  *Adicionales:*\n`;
+                item.selectedAdditions.forEach(add => {
+                    message += `    - ${add.name} x${add.quantity} (+$ ${formatPrice(add.price)})\n`;
+                });
+            }
+        });
+        
+        message += `\n*TOTAL: $ ${formatPrice(total)}*`;
+
+        // Guardar en Supabase
+        const { error } = await supabaseClient
+            .from('custom_delivery_orders')
+            .insert({
+                store_id: currentStore.id,
+                custom_fields: formData,
+                items: cart,
+                total: total,
+                status: 'received'
+            });
+
+        if (error) throw error;
+
+        // Enviar a WhatsApp
+        const whatsappNumber = currentStore.whatsapp_number || '';
+        const whatsappURL = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+        
+        cart = [];
+        localStorage.removeItem('cart');
+        
+        window.open(whatsappURL, '_blank');
+        
+        showToast('¡Pedido enviado con éxito!');
+        setTimeout(() => {
+            window.location.href = `tienda.html?store=${currentStore.store_url}`;
+        }, 1500);
+
+    } catch (error) {
+        console.error('Error enviando pedido:', error);
+        showToast('Error al enviar el pedido. Intenta de nuevo.');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fab fa-whatsapp"></i> Enviar Orden por WhatsApp';
+    }
+}
+
+// ===== ENVIAR ORDEN RECOGER 2 =====
+async function submitPickup2Order() {
+    // Validar campos
+    const formData = {};
+    let isValid = true;
+
+    customFormFields.forEach(field => {
+        const fieldId = `pickup2_${field.field_name.replace(/\s+/g, '_')}`;
+        const input = document.getElementById(fieldId);
+        const value = input ? input.value.trim() : '';
+
+        if (field.is_required && !value) {
+            isValid = false;
+            showToast(`El campo ${field.field_name} es obligatorio`);
+            return;
+        }
+
+        if (value) {
+            formData[field.field_name] = value;
+        }
+    });
+
+    if (!isValid) return;
+
+    const submitBtn = event.target;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+
+    try {
+        let total = 0;
+        cart.forEach(item => {
+            let itemTotal = item.price * item.quantity;
+            if (item.selectedAdditions) {
+                item.selectedAdditions.forEach(add => {
+                    itemTotal += add.price * add.quantity;
+                });
+            }
+            total += itemTotal;
+        });
+
+        // Crear mensaje para WhatsApp
+        let message = `*NUEVO PEDIDO RECOGER 2* 🏪\n\n`;
+        
+        Object.entries(formData).forEach(([key, value]) => {
+            message += `*${key}:* ${value}\n`;
+        });
+        
+        message += `\n*PRODUCTOS:*\n`;
+        
+        cart.forEach(item => {
+            message += `\n• ${item.name} x${item.quantity}\n`;
+            message += `  $ ${formatPrice(item.price)} c/u\n`;
+            
+            if (item.selectedAdditions && item.selectedAdditions.length > 0) {
+                message += `  *Adicionales:*\n`;
+                item.selectedAdditions.forEach(add => {
+                    message += `    - ${add.name} x${add.quantity} (+$ ${formatPrice(add.price)})\n`;
+                });
+            }
+        });
+        
+        message += `\n*TOTAL: $ ${formatPrice(total)}*`;
+
+        // Guardar en Supabase
+        const { error } = await supabaseClient
+            .from('custom_pickup_orders')
+            .insert({
+                store_id: currentStore.id,
+                custom_fields: formData,
+                items: cart,
+                total: total,
+                status: 'received'
+            });
+
+        if (error) throw error;
+
+        // Enviar a WhatsApp
+        const whatsappNumber = currentStore.whatsapp_number || '';
+        const whatsappURL = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+        
+        cart = [];
+        localStorage.removeItem('cart');
+        
+        window.open(whatsappURL, '_blank');
+        
+        showToast('¡Pedido enviado con éxito!');
+        setTimeout(() => {
+            window.location.href = `tienda.html?store=${currentStore.store_url}`;
+        }, 1500);
+
+    } catch (error) {
+        console.error('Error enviando pedido:', error);
+        showToast('Error al enviar el pedido. Intenta de nuevo.');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fab fa-whatsapp"></i> Enviar Orden por WhatsApp';
+    }
+}
+
+
+// AGREGAR AL INICIO DEL SCRIPT DEL CARRITO (carrito.html)
+// Después de las variables globales
+
+let primaryColor = '#4d4d4d'; // Color por defecto (gris oscuro)
+
+// Función para aplicar colores personalizados
+function applyCustomColors(color) {
+    if (!color) return;
+    
+    primaryColor = color;
+    
+    const styleId = 'custom-cart-colors';
+    let styleElement = document.getElementById(styleId);
+    
+    if (!styleElement) {
+        styleElement = document.createElement('style');
+        styleElement.id = styleId;
+        document.head.appendChild(styleElement);
+    }
+    
+    // Generar variaciones del color
+    const lighterColor = adjustColorBrightness(color, 40);
+    const darkerColor = adjustColorBrightness(color, -20);
+    
+    styleElement.textContent = `
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, ${color} 0%, ${darkerColor} 100%) !important;
+        }
+        
+        /* Botones principales */
+        .continue-shopping-btn {
+            background: linear-gradient(135deg, ${color} 0%, ${darkerColor} 100%) !important;
+        }
+        
+        .continue-shopping-btn:hover {
+            box-shadow: 0 4px 12px ${color}4d !important;
+        }
+        
+        /* Controles de cantidad */
+        .quantity-btn {
+            background: linear-gradient(135deg, ${color} 0%, ${darkerColor} 100%) !important;
+        }
+        
+        /* Precio del item */
+        .item-price {
+            color: ${color} !important;
+        }
+        
+        /* Precio de adiciones */
+        .addition-price {
+            color: ${color} !important;
+        }
+        
+        /* Total en el resumen */
+        .summary-total span:last-child {
+            color: ${color} !important;
+        }
+        
+        /* Botón de checkout */
+        .checkout-btn {
+            background: linear-gradient(135deg, ${color} 0%, ${darkerColor} 100%) !important;
+        }
+        
+        .checkout-btn:hover {
+            box-shadow: 0 4px 15px ${color}4d !important;
+        }
+        
+        /* Modal header */
+        .modal-header {
+            background: linear-gradient(135deg, ${color} 0%, ${darkerColor} 100%) !important;
+        }
+        
+        /* Labels de formulario */
+        .form-label i {
+            color: ${color} !important;
+        }
+        
+        /* Inputs focus */
+        .form-input:focus,
+        .custom-select:focus {
+            border-color: ${color} !important;
+            box-shadow: 0 0 0 3px ${color}1a !important;
+        }
+        
+        /* Botones de tipo de orden activos */
+        .order-type-btn.active {
+            border-color: ${color} !important;
+            color: ${color} !important;
+        }
+        
+        .order-type-btn.active i {
+            color: ${color} !important;
+        }
+        
+        .order-type-btn:hover {
+            box-shadow: 0 2px 8px ${color}1a !important;
+        }
+        
+        /* Icono del select */
+        .custom-select-wrapper::after {
+            color: ${color} !important;
+        }
+        
+        /* Back button hover */
+        .back-btn:hover {
+            background: ${color}40 !important;
+        }
+    `;
+}
+
+// Función auxiliar para ajustar brillo
+function adjustColorBrightness(color, amount) {
+    const num = parseInt(color.replace('#', ''), 16);
+    const r = Math.min(255, Math.max(0, (num >> 16) + amount));
+    const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00FF) + amount));
+    const b = Math.min(255, Math.max(0, (num & 0x0000FF) + amount));
+    return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+}
+
+// MODIFICAR EL DOMContentLoaded EXISTENTE
+// Buscar: document.addEventListener('DOMContentLoaded', () => {
+// Y REEMPLAZAR con:
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Aplicar color personalizado de la tienda
+    if (currentStore && currentStore.primary_color) {
+        applyCustomColors(currentStore.primary_color);
+    }
+    
+    loadCart();
+    setupModalEvents();
+});
+
+    </script>
+</body>
+</html>
